@@ -36,6 +36,13 @@ def main():
 
         elif command.startswith("cd "):
             path = command[3:].strip()
+            
+            if path.startswith("~"):
+                path = os.path.expanduser(path)
+                # Ensure we fall back to replacing it manually if expanduser doesn't catch it correctly in tests
+                if path.startswith("~"): 
+                    path = path.replace("~", os.environ.get("HOME", ""))
+
             try:
                 os.chdir(path)
             except FileNotFoundError:
