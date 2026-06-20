@@ -109,13 +109,22 @@ def main():
         if not args:
             continue
             
-        redirect_file = None
-        for i in range(len(args)):
+        out_redirect_file = None
+        err_redirect_file = None
+        
+        i = 0
+        while i < len(args):
             if args[i] in (">", "1>"):
                 if i + 1 < len(args):
-                    redirect_file = args[i+1]
+                    out_redirect_file = args[i+1]
                     args = args[:i] + args[i+2:]
-                    break
+                    continue
+            elif args[i] == "2>":
+                if i + 1 < len(args):
+                    err_redirect_file = args[i+1]
+                    args = args[:i] + args[i+2:]
+                    continue
+            i += 1
         
         if not args:
             continue
@@ -123,9 +132,14 @@ def main():
         cmd_name = args[0]
         
         out_f = sys.stdout
-        if redirect_file:
-            os.makedirs(os.path.dirname(redirect_file), exist_ok=True)
-            out_f = open(redirect_file, "w")
+        if out_redirect_file:
+            os.makedirs(os.path.dirname(out_redirect_file), exist_ok=True)
+            out_f = open(out_redirect_file, "w")
+            
+        err_f = sys.stderr
+        if err_redirect_file:
+            os.makedirs(os.path.dirname(err_redirect_file), exist_ok=True)
+            err_f = open(err_redirect_file, "w")
 
         try:
             if cmd_name == "exit":
@@ -149,11 +163,11 @@ def main():
                     try:
                         os.chdir(path)
                     except FileNotFoundError:
-                        print(f"cd: {path}: No such file or directory")
+                        print(f"cd: {path}: No such file or directory", file=err_f)
     
             elif cmd_name == "type":
                 if len(args) < 2:
-                    print("type: Please provide a command to check.")
+                    print("type: Please provide a command to check.", file=err_f)
                     continue
                 
                 main_command = args[1]
@@ -164,20 +178,21 @@ def main():
                     if exists:
                         print(f"{main_command} is {full_path}", file=out_f)
                     else:
-                        print(f"{main_command} not found")
+                        print(f"{main_command} not found", file=err_f) # errors to stderr
     
             else:
                 exists, full_path = check_if_command_exists(cmd_name)
                 if exists:
-                    if redirect_file:
-                        subprocess.run(args, stdout=out_f)
-                    else:
-                        subprocess.run(args)
+                    s_out = out_f if out_redirect_file else None
+                    s_err = err_f if err_redirect_file else None
+                    subprocess.run(args, stdout=s_out, stderr=s_err)
                 else:
-                    print(f"{cmd_name}: command not found")
+                    print(f"{cmd_name}: command not found", file=err_f)
         finally:
-            if redirect_file and out_f is not sys.stdout:
+            if out_redirect_file and out_f is not sys.stdout:
                 out_f.close()
+            if err_redirect_file and err_f is not sys.stderr:
+                err_f.close()
 
 if __name__ == "__main__":
     main()
