@@ -95,11 +95,17 @@ def execute_single_command(args, in_f, out_f, err_f, run_in_background, backgrou
     cmd_name = args[0]
     
     if cmd_name == "exit":
-        sys.exit(int(args[1]))
+        if len(args) > 1:
+            sys.exit(int(args[1]))
+        else:
+            sys.exit(0)
     elif cmd_name == "echo":
         print(" ".join(args[1:]), file=out_f)
         out_f.flush()
     elif cmd_name == "type":
+        if len(args) < 2:
+            print("type: Please provide a command to check.", file=err_f)
+            return None
         main_command = args[1]
         if main_command in tools:
             print(f"{main_command} is a shell builtin", file=out_f)
