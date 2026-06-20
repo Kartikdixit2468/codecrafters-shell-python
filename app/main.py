@@ -93,6 +93,8 @@ def parse_args(command):
 
 def main():
     tools = ['echo', 'exit', 'type', 'pwd', 'cd', 'jobs']
+    background_jobs = []
+    next_job_id = 1
     
     while True:
         sys.stdout.write("$ ")
@@ -106,6 +108,14 @@ def main():
             continue
 
         args = parse_args(command)
+        if not args:
+            continue
+            
+        run_in_background = False
+        if len(args) > 0 and args[-1] == "&":
+            run_in_background = True
+            args = args[:-1]
+            
         if not args:
             continue
             
@@ -194,7 +204,13 @@ def main():
                 if exists:
                     s_out = out_f if out_redirect_file else None
                     s_err = err_f if err_redirect_file else None
-                    subprocess.run(args, stdout=s_out, stderr=s_err)
+                    if run_in_background:
+                        process = subprocess.Popen(args, stdout=s_out, stderr=s_err)
+                        background_jobs.append((next_job_id, process))
+                        print(f"[{next_job_id}] {process.pid}")
+                        next_job_id += 1
+                    else:
+                        subprocess.run(args, stdout=s_out, stderr=s_err)
                 else:
                     print(f"{cmd_name}: command not found", file=err_f)
         finally:
