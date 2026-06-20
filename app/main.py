@@ -109,52 +109,75 @@ def main():
         if not args:
             continue
             
-        cmd_name = args[0]
-
-        if cmd_name == "exit":
-            if len(args) > 1 and args[1] == "0":
-                break
-            break
-
-        elif cmd_name == "echo":
-            print(" ".join(args[1:]))
-
-        elif cmd_name == "pwd":
-            print(os.getcwd())
-
-        elif cmd_name == "cd":
-            if len(args) > 1:
-                path = args[1]
-                if path.startswith("~"):
-                    path = os.path.expanduser(path)
-                    if path.startswith("~"): 
-                        path = path.replace("~", os.environ.get("HOME", ""))
-                try:
-                    os.chdir(path)
-                except FileNotFoundError:
-                    print(f"cd: {path}: No such file or directory")
-
-        elif cmd_name == "type":
-            if len(args) < 2:
-                print("type: Please provide a command to check.")
-                continue
+        redirect_file = None
+        for i in range(len(args)):
+            if args[i] in (">", "1>"):
+                if i + 1 < len(args):
+                    redirect_file = args[i+1]
+                    args = args[:i] + args[i+2:]
+                    break
+        
+        if not args:
+            continue
             
-            main_command = args[1]
-            if main_command in tools:
-                print(f"{main_command} is a shell builtin")
-            else:
-                exists, full_path = check_if_command_exists(main_command)
-                if exists:
-                    print(f"{main_command} is {full_path}")
-                else:
-                    print(f"{main_command} not found")
+        cmd_name = args[0]
+        
+        out_f = sys.stdout
+        if redirect_file:
+            os.makedirs(os.path.dirname(redirect_file), exist_ok=True)
+            out_f = open(redirect_file, "w")
 
-        else:
-            exists, full_path = check_if_command_exists(cmd_name)
-            if exists:
-                subprocess.run(args)
+        try:
+            if cmd_name == "exit":
+                if len(args) > 1 and args[1] == "0":
+                    break
+                break
+    
+            elif cmd_name == "echo":
+                print(" ".join(args[1:]), file=out_f)
+    
+            elif cmd_name == "pwd":
+                print(os.getcwd(), file=out_f)
+    
+            elif cmd_name == "cd":
+                if len(args) > 1:
+                    path = args[1]
+                    if path.startswith("~"):
+                        path = os.path.expanduser(path)
+                        if path.startswith("~"): 
+                            path = path.replace("~", os.environ.get("HOME", ""))
+                    try:
+                        os.chdir(path)
+                    except FileNotFoundError:
+                        print(f"cd: {path}: No such file or directory")
+    
+            elif cmd_name == "type":
+                if len(args) < 2:
+                    print("type: Please provide a command to check.")
+                    continue
+                
+                main_command = args[1]
+                if main_command in tools:
+                    print(f"{main_command} is a shell builtin", file=out_f)
+                else:
+                    exists, full_path = check_if_command_exists(main_command)
+                    if exists:
+                        print(f"{main_command} is {full_path}", file=out_f)
+                    else:
+                        print(f"{main_command} not found")
+    
             else:
-                print(f"{command}: command not found")
+                exists, full_path = check_if_command_exists(cmd_name)
+                if exists:
+                    if redirect_file:
+                        subprocess.run(args, stdout=out_f)
+                    else:
+                        subprocess.run(args)
+                else:
+                    print(f"{cmd_name}: command not found")
+        finally:
+            if redirect_file and out_f is not sys.stdout:
+                out_f.close()
 
 if __name__ == "__main__":
     main()
