@@ -244,16 +244,45 @@ def main():
                 if exists:
                     s_out = out_f if out_redirect_file else None
                     s_err = err_f if err_redirect_file else None
-                    if run_in_background:
-                        if not background_jobs:
-                            job_id = 1
+                    
+                    if "|" in args:
+                        pipe_idx = args.index("|")
+                        left_args = args[:pipe_idx]
+                        right_args = args[pipe_idx+1:]
+                        
+                        p1 = subprocess.Popen(left_args, stdout=subprocess.PIPE)
+                        
+                        try:
+                            p2 = subprocess.Popen(right_args, stdin=p1.stdout, stdout=s_out, stderr=s_err)
+                        except FileNotFoundError:
+                            print(f"{right_args[0]}: command not found", file=err_f)
+                            p1.kill()
+                            p1.wait()
+                            continue
+                            
+                        p1.stdout.close()
+                        
+                        if run_in_background:
+                            if not background_jobs:
+                                job_id = 1
+                            else:
+                                job_id = max(j[0] for j in background_jobs) + 1
+                            background_jobs.append((job_id, p2, command))
+                            print(f"[{job_id}] {p2.pid}")
                         else:
-                            job_id = max(j[0] for j in background_jobs) + 1
-                        process = subprocess.Popen(args, stdout=s_out, stderr=s_err)
-                        background_jobs.append((job_id, process, command))
-                        print(f"[{job_id}] {process.pid}")
+                            p2.wait()
+                            p1.wait()
                     else:
-                        subprocess.run(args, stdout=s_out, stderr=s_err)
+                        if run_in_background:
+                            if not background_jobs:
+                                job_id = 1
+                            else:
+                                job_id = max(j[0] for j in background_jobs) + 1
+                            process = subprocess.Popen(args, stdout=s_out, stderr=s_err)
+                            background_jobs.append((job_id, process, command))
+                            print(f"[{job_id}] {process.pid}")
+                        else:
+                            subprocess.run(args, stdout=s_out, stderr=s_err)
                 else:
                     print(f"{cmd_name}: command not found", file=err_f)
         finally:
