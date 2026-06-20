@@ -4,7 +4,7 @@ import sys
 def main():
     # TODO: Uncomment the code below to pass the first stage
 
-    tools = ['echo', 'exit']
+    tools = ['echo', 'exit', 'type']
     
     while True:
         sys.stdout.write("$ ")
@@ -24,7 +24,7 @@ def main():
                 print(f"{main_command} is a shell builtin")
             
             else:
-                print(f"{main_command}: command not found")
+                print(f"{main_command} command not found")
 
             
         elif command.lower() == "type":
