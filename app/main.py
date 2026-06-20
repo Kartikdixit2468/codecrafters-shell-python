@@ -262,49 +262,76 @@ def main():
 
         try:
             if "|" in args:
-                pipe_idx = args.index("|")
-                left_args = args[:pipe_idx]
-                right_args = args[pipe_idx+1:]
+                chunks = []
+                current_chunk = []
+                for arg in args:
+                    if arg == "|":
+                        if current_chunk:
+                            chunks.append(current_chunk)
+                            current_chunk = []
+                    else:
+                        current_chunk.append(arg)
+                if current_chunk:
+                    chunks.append(current_chunk)
                 
-                r, w = os.pipe()
+                processes = []
+                prev_r = None
                 
-                if left_args[0] in tools:
-                    w_f = os.fdopen(w, 'w')
-                    execute_single_command(left_args, sys.stdin, w_f, err_f, False, background_jobs, command, tools)
-                    w_f.close()
-                    p1 = None
-                else:
-                    p1 = subprocess.Popen(left_args, stdout=w)
-                    os.close(w)
-                    
-                if right_args[0] in tools:
-                    r_f = os.fdopen(r, 'r')
-                    execute_single_command(right_args, r_f, out_f, err_f, run_in_background, background_jobs, command, tools)
-                    r_f.close()
-                    p2 = None
-                else:
-                    try:
-                        s_out = out_f if out_f != sys.stdout else None
-                        s_err = err_f if err_f != sys.stderr else None
-                        p2 = subprocess.Popen(right_args, stdin=r, stdout=s_out, stderr=s_err)
-                    except FileNotFoundError:
-                        print(f"{right_args[0]}: command not found", file=err_f)
-                        if p1:
-                            p1.kill()
-                            p1.wait()
-                        os.close(r)
+                for i, chunk in enumerate(chunks):
+                    if not chunk:
                         continue
-                    os.close(r)
+                        
+                    is_last = (i == len(chunks) - 1)
                     
-                if run_in_background and p2:
-                    job_id = 1 if not background_jobs else max(j[0] for j in background_jobs) + 1
-                    background_jobs.append((job_id, p2, command))
-                    print(f"[{job_id}] {p2.pid}")
-                elif p2:
-                    p2.wait()
-                    if p1: p1.wait()
-                elif p1:
-                    p1.wait()
+                    if not is_last:
+                        r, w = os.pipe()
+                    else:
+                        r, w = None, None
+                        
+                    current_in = sys.stdin if prev_r is None else os.fdopen(prev_r, 'r')
+                    current_out = out_f if is_last else os.fdopen(w, 'w')
+                    
+                    if chunk[0] in tools:
+                        execute_single_command(chunk, current_in, current_out, err_f, False, background_jobs, command, tools)
+                        p = None
+                    else:
+                        try:
+                            s_in = current_in if current_in != sys.stdin else None
+                            s_out = current_out if current_out != sys.stdout else None
+                            s_err = err_f if err_f != sys.stderr else None
+                            
+                            p = subprocess.Popen(chunk, stdin=s_in, stdout=s_out, stderr=s_err)
+                        except FileNotFoundError:
+                            print(f"{chunk[0]}: command not found", file=err_f)
+                            for proc in processes:
+                                if proc:
+                                    proc.kill()
+                                    proc.wait()
+                            if current_in != sys.stdin: current_in.close()
+                            if current_out != out_f: current_out.close()
+                            if not is_last and r is not None: os.close(r)
+                            processes = []
+                            break
+                            
+                    processes.append(p)
+                    
+                    if current_in != sys.stdin:
+                        current_in.close()
+                        
+                    if current_out != out_f:
+                        current_out.close()
+                        
+                    prev_r = r
+
+                if processes:
+                    last_p = processes[-1]
+                    if run_in_background and last_p:
+                        job_id = 1 if not background_jobs else max(j[0] for j in background_jobs) + 1
+                        background_jobs.append((job_id, last_p, command))
+                        print(f"[{job_id}] {last_p.pid}")
+                    else:
+                        for p in processes:
+                            if p: p.wait()
             else:
                 execute_single_command(args, sys.stdin, out_f, err_f, run_in_background, background_jobs, command, tools)
         finally:
