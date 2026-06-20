@@ -91,6 +91,84 @@ def parse_args(command):
         
     return args
 
+def execute_single_command(args, in_f, out_f, err_f, run_in_background, background_jobs, command_str, tools):
+    cmd_name = args[0]
+    
+    if cmd_name == "exit":
+        sys.exit(int(args[1]))
+    elif cmd_name == "echo":
+        print(" ".join(args[1:]), file=out_f)
+        out_f.flush()
+    elif cmd_name == "type":
+        main_command = args[1]
+        if main_command in tools:
+            print(f"{main_command} is a shell builtin", file=out_f)
+        else:
+            exists, full_path = check_if_command_exists(main_command)
+            if exists:
+                print(f"{main_command} is {full_path}", file=out_f)
+            else:
+                print(f"{main_command} not found", file=err_f)
+        out_f.flush()
+        err_f.flush()
+    elif cmd_name == "pwd":
+        print(os.getcwd(), file=out_f)
+        out_f.flush()
+    elif cmd_name == "cd":
+        path = args[1]
+        if path == "~":
+            path = os.environ.get("HOME", "")
+        if not os.path.isabs(path):
+            path = os.path.join(os.getcwd(), path)
+        path = os.path.normpath(path)
+        if os.path.isdir(path):
+            os.chdir(path)
+        else:
+            print(f"cd: {args[1]}: No such file or directory", file=err_f)
+        err_f.flush()
+    elif cmd_name == "jobs":
+        jobs_to_remove = []
+        for i, (jid, proc, cmd) in enumerate(background_jobs):
+            if i == len(background_jobs) - 1:
+                marker = "+"
+            elif i == len(background_jobs) - 2:
+                marker = "-"
+            else:
+                marker = " "
+                
+            if proc.poll() is None:
+                status = "Running".ljust(24)
+                print(f"[{jid}]{marker}  {status}{cmd}", file=out_f)
+            else:
+                status = "Done".ljust(24)
+                cmd_without_ampersand = cmd
+                if cmd_without_ampersand.endswith("&"):
+                    cmd_without_ampersand = cmd_without_ampersand[:-1].rstrip()
+                print(f"[{jid}]{marker}  {status}{cmd_without_ampersand}", file=out_f)
+                jobs_to_remove.append(jid)
+                
+        if jobs_to_remove:
+            background_jobs[:] = [(j, p, c) for j, p, c in background_jobs if j not in jobs_to_remove]
+        out_f.flush()
+    else:
+        exists, full_path = check_if_command_exists(cmd_name)
+        if exists:
+            s_in = in_f if in_f != sys.stdin else None
+            s_out = out_f if out_f != sys.stdout else None
+            s_err = err_f if err_f != sys.stderr else None
+            if run_in_background:
+                job_id = 1 if not background_jobs else max(j[0] for j in background_jobs) + 1
+                process = subprocess.Popen(args, stdin=s_in, stdout=s_out, stderr=s_err)
+                background_jobs.append((job_id, process, command_str))
+                print(f"[{job_id}] {process.pid}")
+                return process
+            else:
+                subprocess.run(args, stdin=s_in, stdout=s_out, stderr=s_err)
+        else:
+            print(f"{cmd_name}: command not found", file=err_f)
+            err_f.flush()
+    return None
+
 def main():
     tools = ['echo', 'exit', 'type', 'pwd', 'cd', 'jobs']
     background_jobs = []
@@ -177,114 +255,52 @@ def main():
             err_f = open(err_redirect_file, mode)
 
         try:
-            if cmd_name == "exit":
-                if len(args) > 1 and args[1] == "0":
-                    break
-                break
-    
-            elif cmd_name == "echo":
-                print(" ".join(args[1:]), file=out_f)
-    
-            elif cmd_name == "pwd":
-                print(os.getcwd(), file=out_f)
-    
-            elif cmd_name == "cd":
-                if len(args) > 1:
-                    path = args[1]
-                    if path.startswith("~"):
-                        path = os.path.expanduser(path)
-                        if path.startswith("~"): 
-                            path = path.replace("~", os.environ.get("HOME", ""))
-                    try:
-                        os.chdir(path)
-                    except FileNotFoundError:
-                        print(f"cd: {path}: No such file or directory", file=err_f)
-    
-            elif cmd_name == "type":
-                if len(args) < 2:
-                    print("type: Please provide a command to check.", file=err_f)
-                    continue
+            if "|" in args:
+                pipe_idx = args.index("|")
+                left_args = args[:pipe_idx]
+                right_args = args[pipe_idx+1:]
                 
-                main_command = args[1]
-                if main_command in tools:
-                    print(f"{main_command} is a shell builtin", file=out_f)
+                r, w = os.pipe()
+                
+                if left_args[0] in tools:
+                    w_f = os.fdopen(w, 'w')
+                    execute_single_command(left_args, sys.stdin, w_f, err_f, False, background_jobs, command, tools)
+                    w_f.close()
+                    p1 = None
                 else:
-                    exists, full_path = check_if_command_exists(main_command)
-                    if exists:
-                        print(f"{main_command} is {full_path}", file=out_f)
-                    else:
-                        print(f"{main_command} not found", file=err_f) # errors to stderr
-    
-            elif cmd_name == "jobs":
-                jobs_to_remove = []
-                for i, (jid, proc, cmd) in enumerate(background_jobs):
-                    if i == len(background_jobs) - 1:
-                        marker = "+"
-                    elif i == len(background_jobs) - 2:
-                        marker = "-"
-                    else:
-                        marker = " "
-                        
-                    if proc.poll() is None:
-                        status = "Running".ljust(24)
-                        print(f"[{jid}]{marker}  {status}{cmd}", file=out_f)
-                    else:
-                        status = "Done".ljust(24)
-                        cmd_without_ampersand = cmd
-                        if cmd_without_ampersand.endswith("&"):
-                            cmd_without_ampersand = cmd_without_ampersand[:-1].rstrip()
-                        print(f"[{jid}]{marker}  {status}{cmd_without_ampersand}", file=out_f)
-                        jobs_to_remove.append(jid)
-                        
-                if jobs_to_remove:
-                    background_jobs = [(j, p, c) for j, p, c in background_jobs if j not in jobs_to_remove]
-    
-            else:
-                exists, full_path = check_if_command_exists(cmd_name)
-                if exists:
-                    s_out = out_f if out_redirect_file else None
-                    s_err = err_f if err_redirect_file else None
+                    p1 = subprocess.Popen(left_args, stdout=w)
+                    os.close(w)
                     
-                    if "|" in args:
-                        pipe_idx = args.index("|")
-                        left_args = args[:pipe_idx]
-                        right_args = args[pipe_idx+1:]
-                        
-                        p1 = subprocess.Popen(left_args, stdout=subprocess.PIPE)
-                        
-                        try:
-                            p2 = subprocess.Popen(right_args, stdin=p1.stdout, stdout=s_out, stderr=s_err)
-                        except FileNotFoundError:
-                            print(f"{right_args[0]}: command not found", file=err_f)
+                if right_args[0] in tools:
+                    r_f = os.fdopen(r, 'r')
+                    execute_single_command(right_args, r_f, out_f, err_f, run_in_background, background_jobs, command, tools)
+                    r_f.close()
+                    p2 = None
+                else:
+                    try:
+                        s_out = out_f if out_f != sys.stdout else None
+                        s_err = err_f if err_f != sys.stderr else None
+                        p2 = subprocess.Popen(right_args, stdin=r, stdout=s_out, stderr=s_err)
+                    except FileNotFoundError:
+                        print(f"{right_args[0]}: command not found", file=err_f)
+                        if p1:
                             p1.kill()
                             p1.wait()
-                            continue
-                            
-                        p1.stdout.close()
-                        
-                        if run_in_background:
-                            if not background_jobs:
-                                job_id = 1
-                            else:
-                                job_id = max(j[0] for j in background_jobs) + 1
-                            background_jobs.append((job_id, p2, command))
-                            print(f"[{job_id}] {p2.pid}")
-                        else:
-                            p2.wait()
-                            p1.wait()
-                    else:
-                        if run_in_background:
-                            if not background_jobs:
-                                job_id = 1
-                            else:
-                                job_id = max(j[0] for j in background_jobs) + 1
-                            process = subprocess.Popen(args, stdout=s_out, stderr=s_err)
-                            background_jobs.append((job_id, process, command))
-                            print(f"[{job_id}] {process.pid}")
-                        else:
-                            subprocess.run(args, stdout=s_out, stderr=s_err)
-                else:
-                    print(f"{cmd_name}: command not found", file=err_f)
+                        os.close(r)
+                        continue
+                    os.close(r)
+                    
+                if run_in_background and p2:
+                    job_id = 1 if not background_jobs else max(j[0] for j in background_jobs) + 1
+                    background_jobs.append((job_id, p2, command))
+                    print(f"[{job_id}] {p2.pid}")
+                elif p2:
+                    p2.wait()
+                    if p1: p1.wait()
+                elif p1:
+                    p1.wait()
+            else:
+                execute_single_command(args, sys.stdin, out_f, err_f, run_in_background, background_jobs, command, tools)
         finally:
             if out_redirect_file and out_f is not sys.stdout:
                 out_f.close()
