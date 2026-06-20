@@ -8,7 +8,9 @@ def check_if_command_exists(command):
     for directory in directories:
         full_path = os.path.join(directory, command)
         # print(full_path)
-        if os.path.exists(full_path):
+        # if os.path.exists(full_path):
+        if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
+
             return (True, full_path)
     
     return (False, None)
