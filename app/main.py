@@ -24,7 +24,7 @@ def main():
                 print(f"{main_command} is a shell builtin")
             
             else:
-                print(f"{main_command} command not found")
+                print(f"{main_command} not found")
 
             
         elif command.lower() == "type":
