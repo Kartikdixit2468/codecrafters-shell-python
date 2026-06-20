@@ -97,6 +97,26 @@ def main():
     next_job_id = 1
     
     while True:
+        jobs_to_remove = []
+        for i, (jid, proc, cmd) in enumerate(background_jobs):
+            if i == len(background_jobs) - 1:
+                marker = "+"
+            elif i == len(background_jobs) - 2:
+                marker = "-"
+            else:
+                marker = " "
+                
+            if proc.poll() is not None:
+                status = "Done".ljust(24)
+                cmd_without_ampersand = cmd
+                if cmd_without_ampersand.endswith("&"):
+                    cmd_without_ampersand = cmd_without_ampersand[:-1].rstrip()
+                print(f"[{jid}]{marker}  {status}{cmd_without_ampersand}")
+                jobs_to_remove.append(jid)
+                
+        if jobs_to_remove:
+            background_jobs = [(j, p, c) for j, p, c in background_jobs if j not in jobs_to_remove]
+
         sys.stdout.write("$ ")
         sys.stdout.flush()
         try:
