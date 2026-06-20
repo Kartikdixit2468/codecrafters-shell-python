@@ -1,5 +1,17 @@
 import sys
+import os
 
+
+def check_if_command_exists(command):
+    path = os.environ.get("PATH")
+    directories = path.split(os.pathsep)
+    for directory in directories:
+        full_path = os.path.join(directory, command)
+        # print(full_path)
+        if os.path.exists(full_path):
+            return (True, full_path)
+    
+    return (False, None)
 
 def main():
     # TODO: Uncomment the code below to pass the first stage
@@ -16,17 +28,25 @@ def main():
         elif command.lower().startswith("echo "):
             print(command.strip()[5:])
 
+    
+        #  Type command implementation
         elif command.lower().startswith("type"):
-            
             main_command = command[5:].strip()
-
-            if main_command in tools:
+            if(not main_command):
+                print("type: Please provide a command to check.")
+                continue
+            elif main_command in tools:
                 print(f"{main_command} is a shell builtin")
-            
-            else:
-                print(f"{main_command} not found")
 
-            
+            else:
+                check_command = check_if_command_exists(main_command)
+                if check_command[0]:
+                    print(f"{main_command} is {check_command[1]}")
+                else:
+                    print(f"{main_command} not found")
+        
+
+        # Command information 
         elif command.lower() == "type":
             print("type: This is a simple type command. It does not perform any action.")
         
