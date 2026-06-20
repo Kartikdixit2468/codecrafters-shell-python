@@ -5,81 +5,100 @@ import subprocess
 
 def check_if_command_exists(command):
     path = os.environ.get("PATH")
+    if not path:
+        return (False, None)
     directories = path.split(os.pathsep)
     for directory in directories:
         full_path = os.path.join(directory, command)
-        # print(full_path)
-        # if os.path.exists(full_path):
         if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
-
             return (True, full_path)
     
     return (False, None)
 
-def main():
-    # TODO: Uncomment the code below to pass the first stage
+def parse_args(command):
+    args = []
+    current_arg = None
+    in_single_quotes = False
+    
+    for char in command:
+        if char == "'":
+            if current_arg is None:
+                current_arg = ""
+            in_single_quotes = not in_single_quotes
+        elif char.isspace() and not in_single_quotes:
+            if current_arg is not None:
+                args.append(current_arg)
+                current_arg = None
+        else:
+            if current_arg is None:
+                current_arg = ""
+            current_arg += char
+            
+    if current_arg is not None:
+        args.append(current_arg)
+        
+    return args
 
+def main():
     tools = ['echo', 'exit', 'type', 'pwd', 'cd']
     
     while True:
         sys.stdout.write("$ ")
-        command = input().strip()
+        sys.stdout.flush()
+        try:
+            command = input().strip()
+        except EOFError:
+            break
+            
+        if not command:
+            continue
 
-        if command == "exit":
+        args = parse_args(command)
+        if not args:
+            continue
+            
+        cmd_name = args[0]
+
+        if cmd_name == "exit":
+            if len(args) > 1 and args[1] == "0":
+                break
             break
 
-        elif command.lower().startswith("echo "):
-            print(command.strip()[5:])
+        elif cmd_name == "echo":
+            print(" ".join(args[1:]))
 
-        elif command == "pwd":
+        elif cmd_name == "pwd":
             print(os.getcwd())
 
-        elif command.startswith("cd "):
-            path = command[3:].strip()
-            
-            if path.startswith("~"):
-                path = os.path.expanduser(path)
-                # Ensure we fall back to replacing it manually if expanduser doesn't catch it correctly in tests
-                if path.startswith("~"): 
-                    path = path.replace("~", os.environ.get("HOME", ""))
+        elif cmd_name == "cd":
+            if len(args) > 1:
+                path = args[1]
+                if path.startswith("~"):
+                    path = os.path.expanduser(path)
+                    if path.startswith("~"): 
+                        path = path.replace("~", os.environ.get("HOME", ""))
+                try:
+                    os.chdir(path)
+                except FileNotFoundError:
+                    print(f"cd: {path}: No such file or directory")
 
-            try:
-                os.chdir(path)
-            except FileNotFoundError:
-                print(f"cd: {path}: No such file or directory")
-
-    
-        #  Type command implementation
-        elif command.lower().startswith("type"):
-            main_command = command[5:].strip()
-            if(not main_command):
+        elif cmd_name == "type":
+            if len(args) < 2:
                 print("type: Please provide a command to check.")
                 continue
-            elif main_command in tools:
+            
+            main_command = args[1]
+            if main_command in tools:
                 print(f"{main_command} is a shell builtin")
-
             else:
-                check_command = check_if_command_exists(main_command)
-                if check_command[0]:
-                    print(f"{main_command} is {check_command[1]}")
+                exists, full_path = check_if_command_exists(main_command)
+                if exists:
+                    print(f"{main_command} is {full_path}")
                 else:
                     print(f"{main_command} not found")
-        
-
-        # Command information 
-        elif command.lower() == "type":
-            print("type: This is a simple type command. It does not perform any action.")
-        
-        elif command.lower() == "echo":
-            print("echo: This is a simple echo command. Please provide a string to echo.")
 
         else:
-            args = command.split()
-            if not args:
-                continue
-            cmd_name = args[0]
             exists, full_path = check_if_command_exists(cmd_name)
-            
             if exists:
                 subprocess.run(args)
             else:
