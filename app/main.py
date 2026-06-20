@@ -197,7 +197,10 @@ def main():
                         print(f"{main_command} not found", file=err_f) # errors to stderr
     
             elif cmd_name == "jobs":
-                pass
+                for jid, proc, cmd in background_jobs:
+                    if proc.poll() is None:
+                        status = "Running".ljust(24)
+                        print(f"[{jid}]+  {status}{cmd}", file=out_f)
     
             else:
                 exists, full_path = check_if_command_exists(cmd_name)
@@ -206,7 +209,7 @@ def main():
                     s_err = err_f if err_redirect_file else None
                     if run_in_background:
                         process = subprocess.Popen(args, stdout=s_out, stderr=s_err)
-                        background_jobs.append((next_job_id, process))
+                        background_jobs.append((next_job_id, process, command))
                         print(f"[{next_job_id}] {process.pid}")
                         next_job_id += 1
                     else:
