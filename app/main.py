@@ -21,7 +21,7 @@ def main():
             main_command = command[5:].strip()
 
             if main_command in tools:
-                print(f"{main_command}: is a shell builtin")
+                print(f"{main_command} is a shell builtin")
             
             else:
                 print(f"{main_command}: command not found")
