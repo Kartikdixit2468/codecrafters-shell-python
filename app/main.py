@@ -20,8 +20,20 @@ def parse_args(command):
     current_arg = None
     in_single_quotes = False
     in_double_quotes = False
+    escape_next = False
     
     for char in command:
+        if escape_next:
+            if current_arg is None:
+                current_arg = ""
+            current_arg += char
+            escape_next = False
+            continue
+            
+        if char == '\\' and not in_single_quotes and not in_double_quotes:
+            escape_next = True
+            continue
+            
         if char == "'" and not in_double_quotes:
             if current_arg is None:
                 current_arg = ""
