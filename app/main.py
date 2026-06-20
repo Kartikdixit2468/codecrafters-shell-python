@@ -92,7 +92,7 @@ def parse_args(command):
     return args
 
 def main():
-    tools = ['echo', 'exit', 'type', 'pwd', 'cd']
+    tools = ['echo', 'exit', 'type', 'pwd', 'cd', 'jobs']
     
     while True:
         sys.stdout.write("$ ")
@@ -185,6 +185,9 @@ def main():
                         print(f"{main_command} is {full_path}", file=out_f)
                     else:
                         print(f"{main_command} not found", file=err_f) # errors to stderr
+    
+            elif cmd_name == "jobs":
+                pass
     
             else:
                 exists, full_path = check_if_command_exists(cmd_name)
