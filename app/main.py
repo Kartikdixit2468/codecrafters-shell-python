@@ -112,6 +112,7 @@ def main():
         out_redirect_file = None
         err_redirect_file = None
         out_append = False
+        err_append = False
         
         i = 0
         while i < len(args):
@@ -121,9 +122,10 @@ def main():
                     out_append = args[i] in (">>", "1>>")
                     args = args[:i] + args[i+2:]
                     continue
-            elif args[i] == "2>":
+            elif args[i] in ("2>", "2>>"):
                 if i + 1 < len(args):
                     err_redirect_file = args[i+1]
+                    err_append = args[i] == "2>>"
                     args = args[:i] + args[i+2:]
                     continue
             i += 1
@@ -142,7 +144,8 @@ def main():
         err_f = sys.stderr
         if err_redirect_file:
             os.makedirs(os.path.dirname(err_redirect_file), exist_ok=True)
-            err_f = open(err_redirect_file, "w")
+            mode = "a" if err_append else "w"
+            err_f = open(err_redirect_file, mode)
 
         try:
             if cmd_name == "exit":
