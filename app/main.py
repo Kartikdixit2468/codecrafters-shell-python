@@ -19,7 +19,7 @@ def check_if_command_exists(command):
 def main():
     # TODO: Uncomment the code below to pass the first stage
 
-    tools = ['echo', 'exit', 'type', 'pwd']
+    tools = ['echo', 'exit', 'type', 'pwd', 'cd']
     
     while True:
         sys.stdout.write("$ ")
@@ -33,6 +33,13 @@ def main():
 
         elif command == "pwd":
             print(os.getcwd())
+
+        elif command.startswith("cd "):
+            path = command[3:].strip()
+            try:
+                os.chdir(path)
+            except FileNotFoundError:
+                print(f"cd: {path}: No such file or directory")
 
     
         #  Type command implementation
