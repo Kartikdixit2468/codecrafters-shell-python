@@ -1,5 +1,6 @@
 import sys
 import os
+import subprocess
 
 
 def check_if_command_exists(command):
@@ -56,6 +57,15 @@ def main():
             print("echo: This is a simple echo command. Please provide a string to echo.")
 
         else:
+            args = command.split()
+            if not args:
+                continue
+            cmd_name = args[0]
+            exists, full_path = check_if_command_exists(cmd_name)
+            
+            if exists:
+                subprocess.run(args)
+            else:
                 print(f"{command}: command not found")
 
 if __name__ == "__main__":
