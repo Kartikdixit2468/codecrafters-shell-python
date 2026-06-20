@@ -94,7 +94,6 @@ def parse_args(command):
 def main():
     tools = ['echo', 'exit', 'type', 'pwd', 'cd', 'jobs']
     background_jobs = []
-    next_job_id = 1
     
     while True:
         jobs_to_remove = []
@@ -246,10 +245,13 @@ def main():
                     s_out = out_f if out_redirect_file else None
                     s_err = err_f if err_redirect_file else None
                     if run_in_background:
+                        if not background_jobs:
+                            job_id = 1
+                        else:
+                            job_id = max(j[0] for j in background_jobs) + 1
                         process = subprocess.Popen(args, stdout=s_out, stderr=s_err)
-                        background_jobs.append((next_job_id, process, command))
-                        print(f"[{next_job_id}] {process.pid}")
-                        next_job_id += 1
+                        background_jobs.append((job_id, process, command))
+                        print(f"[{job_id}] {process.pid}")
                     else:
                         subprocess.run(args, stdout=s_out, stderr=s_err)
                 else:
