@@ -197,20 +197,28 @@ def main():
                         print(f"{main_command} not found", file=err_f) # errors to stderr
     
             elif cmd_name == "jobs":
-                running_jobs = []
-                for jid, proc, cmd in background_jobs:
-                    if proc.poll() is None:
-                        running_jobs.append((jid, proc, cmd))
-                        
-                for i, (jid, proc, cmd) in enumerate(running_jobs):
-                    if i == len(running_jobs) - 1:
+                jobs_to_remove = []
+                for i, (jid, proc, cmd) in enumerate(background_jobs):
+                    if i == len(background_jobs) - 1:
                         marker = "+"
-                    elif i == len(running_jobs) - 2:
+                    elif i == len(background_jobs) - 2:
                         marker = "-"
                     else:
                         marker = " "
-                    status = "Running".ljust(24)
-                    print(f"[{jid}]{marker}  {status}{cmd}", file=out_f)
+                        
+                    if proc.poll() is None:
+                        status = "Running".ljust(24)
+                        print(f"[{jid}]{marker}  {status}{cmd}", file=out_f)
+                    else:
+                        status = "Done".ljust(24)
+                        cmd_without_ampersand = cmd
+                        if cmd_without_ampersand.endswith("&"):
+                            cmd_without_ampersand = cmd_without_ampersand[:-1].rstrip()
+                        print(f"[{jid}]{marker}  {status}{cmd_without_ampersand}", file=out_f)
+                        jobs_to_remove.append(jid)
+                        
+                if jobs_to_remove:
+                    background_jobs = [(j, p, c) for j, p, c in background_jobs if j not in jobs_to_remove]
     
             else:
                 exists, full_path = check_if_command_exists(cmd_name)
