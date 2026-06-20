@@ -111,12 +111,14 @@ def main():
             
         out_redirect_file = None
         err_redirect_file = None
+        out_append = False
         
         i = 0
         while i < len(args):
-            if args[i] in (">", "1>"):
+            if args[i] in (">", "1>", ">>", "1>>"):
                 if i + 1 < len(args):
                     out_redirect_file = args[i+1]
+                    out_append = args[i] in (">>", "1>>")
                     args = args[:i] + args[i+2:]
                     continue
             elif args[i] == "2>":
@@ -134,7 +136,8 @@ def main():
         out_f = sys.stdout
         if out_redirect_file:
             os.makedirs(os.path.dirname(out_redirect_file), exist_ok=True)
-            out_f = open(out_redirect_file, "w")
+            mode = "a" if out_append else "w"
+            out_f = open(out_redirect_file, mode)
             
         err_f = sys.stderr
         if err_redirect_file:
