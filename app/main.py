@@ -20,29 +20,62 @@ def parse_args(command):
     current_arg = None
     in_single_quotes = False
     in_double_quotes = False
-    escape_next = False
     
-    for char in command:
-        if escape_next:
-            if current_arg is None:
-                current_arg = ""
-            current_arg += char
-            escape_next = False
+    i = 0
+    while i < len(command):
+        char = command[i]
+        
+        if in_single_quotes:
+            if char == "'":
+                in_single_quotes = False
+            else:
+                if current_arg is None:
+                    current_arg = ""
+                current_arg += char
+            i += 1
             continue
             
-        if char == '\\' and not in_single_quotes and not in_double_quotes:
-            escape_next = True
+        if in_double_quotes:
+            if char == '"':
+                in_double_quotes = False
+            elif char == '\\':
+                if i + 1 < len(command):
+                    next_char = command[i+1]
+                    if next_char in ['"', '\\', '$', '`', '\n']:
+                        if current_arg is None:
+                            current_arg = ""
+                        current_arg += next_char
+                        i += 2
+                        continue
+                if current_arg is None:
+                    current_arg = ""
+                current_arg += char
+            else:
+                if current_arg is None:
+                    current_arg = ""
+                current_arg += char
+            i += 1
             continue
             
-        if char == "'" and not in_double_quotes:
+        if char == '\\':
+            if i + 1 < len(command):
+                if current_arg is None:
+                    current_arg = ""
+                current_arg += command[i+1]
+                i += 2
+                continue
+            else:
+                i += 1
+                continue
+        elif char == "'":
             if current_arg is None:
                 current_arg = ""
-            in_single_quotes = not in_single_quotes
-        elif char == '"' and not in_single_quotes:
+            in_single_quotes = True
+        elif char == '"':
             if current_arg is None:
                 current_arg = ""
-            in_double_quotes = not in_double_quotes
-        elif char.isspace() and not in_single_quotes and not in_double_quotes:
+            in_double_quotes = True
+        elif char.isspace():
             if current_arg is not None:
                 args.append(current_arg)
                 current_arg = None
@@ -51,6 +84,8 @@ def parse_args(command):
                 current_arg = ""
             current_arg += char
             
+        i += 1
+        
     if current_arg is not None:
         args.append(current_arg)
         
