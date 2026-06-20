@@ -19,7 +19,7 @@ def check_if_command_exists(command):
 def main():
     # TODO: Uncomment the code below to pass the first stage
 
-    tools = ['echo', 'exit', 'type']
+    tools = ['echo', 'exit', 'type', 'pwd']
     
     while True:
         sys.stdout.write("$ ")
@@ -30,6 +30,9 @@ def main():
 
         elif command.lower().startswith("echo "):
             print(command.strip()[5:])
+
+        elif command == "pwd":
+            print(os.getcwd())
 
     
         #  Type command implementation
